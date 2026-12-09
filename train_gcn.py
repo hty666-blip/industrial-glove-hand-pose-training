@@ -10,7 +10,7 @@ import torch.nn.functional as F
 from torch.utils.data import DataLoader, TensorDataset
 from ultralytics import YOLO
 
-from gcn_module import FINGER_CHAINS, HandGCN
+from gcn_module import FINGER_CHAINS, HandGCN, load_gcn_state
 from training_data import load_samples, predict_joints
 
 
@@ -111,8 +111,8 @@ def main():
     if torch.device(args.device).type == "cpu":
         torch.set_num_threads(min(4, torch.get_num_threads()))
     roots = tuple(dict.fromkeys(root.resolve() for root in args.data))
-    train_samples = [sample for root in roots for sample in load_samples(root, "train")]
-    val_samples = [sample for root in roots for sample in load_samples(root, "val")]
+    train_samples = [sample for root in roots for sample in load_samples(root, "train", skip_negatives=True)]
+    val_samples = [sample for root in roots for sample in load_samples(root, "val", skip_negatives=True)]
     if args.mode == "prediction":
         pose = YOLO(str(args.pose))
         train_rows = list(error_examples(args, pose, train_samples))
@@ -129,7 +129,7 @@ def main():
     model = HandGCN(delta_scale=args.delta_scale).to(args.device)
     if args.init is not None:
         state = torch.load(args.init, map_location="cpu", weights_only=True)
-        model.load_state_dict(state["model"])
+        load_gcn_state(model, state)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr)
     args.output.mkdir(parents=True, exist_ok=False)
     best = float("inf")

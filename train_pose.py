@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import numpy as np
 import torch
 import torch.nn.functional as F
-from torch.utils.data import DataLoader
+from torch.utils.data import DataLoader, RandomSampler
 from ultralytics import YOLO
 from ultralytics.utils import DEFAULT_CFG_DICT
 from ultralytics.utils.loss import v8PoseLoss
@@ -25,12 +25,14 @@ LOSS_GAINS = {"box": 7.5, "cls": 0.5, "dfl": 1.5, "pose": 12.0, "kobj": 1.0}
 def parse_args():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bare", required=True, type=Path, help="裸手数据集根目录")
-    parser.add_argument("--glove", required=True, type=Path, help="手套数据集根目录")
+    parser.add_argument("--glove", required=True, type=Path, nargs="+", help="一个或多个手套数据集根目录")
     parser.add_argument("--init", required=True, type=Path, help="已有的 21 点 YOLO11m-pose 权重")
     parser.add_argument("--output", type=Path, default=Path("runs/pose"))
     parser.add_argument("--grl-w", type=float, default=10.0)
     parser.add_argument("--hard-fraction", type=float, default=1.0, help="难例阶段保留的样本比例")
     parser.add_argument("--hard-warmup", type=int, default=3, help="使用全量样本的轮数")
+    parser.add_argument("--equal-hard-steps", action="store_true",
+                        help="难例阶段有放回采样，使每轮优化步数与全量训练一致")
     parser.add_argument("--pred-conf", type=float, default=0.25)
     parser.add_argument("--epochs", type=int, default=20)
     parser.add_argument("--batch", type=int, default=16)
@@ -41,7 +43,8 @@ def parse_args():
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args()
 
-    if not args.init.is_file() or args.bare.resolve() == args.glove.resolve():
+    args.glove = tuple(dict.fromkeys(root.resolve() for root in args.glove))
+    if not args.init.is_file() or args.bare.resolve() in args.glove:
         parser.error("请提供本地初始权重及两个不同的域目录")
     if not 0 < args.hard_fraction <= 1 or args.hard_warmup < 0:
         parser.error("难例保留比例须在 (0, 1] 内，预热轮数须为非负整数")
@@ -78,12 +81,17 @@ def select_hard_samples(args, samples):
     return selected
 
 
-def build_loader(args, samples):
+def build_loader(args, samples, resample_to=None):
+    dataset = PoseDataset(samples, args.imgsz)
+    generator = torch.Generator().manual_seed(args.seed)
+    sampler = None
+    if resample_to is not None:
+        sampler = RandomSampler(dataset, replacement=True, num_samples=resample_to, generator=generator)
     return DataLoader(
-        PoseDataset(samples, args.imgsz), batch_size=args.batch, shuffle=True,
-        generator=torch.Generator().manual_seed(args.seed), num_workers=args.workers,
+        dataset, batch_size=args.batch, shuffle=sampler is None, sampler=sampler,
+        generator=generator, num_workers=args.workers,
         pin_memory=torch.device(args.device).type == "cuda",
-        drop_last=len(samples) % args.batch == 1,
+        drop_last=(resample_to or len(samples)) % args.batch == 1,
     )
 
 
@@ -122,15 +130,15 @@ def main():
     torch.manual_seed(args.seed)
     if torch.device(args.device).type == "cpu":
         torch.set_num_threads(min(torch.get_num_threads(), 4))
-    bare = load_samples(args.bare, "train", domain=0)
-    glove = load_samples(args.glove, "train", domain=1)
+    bare = load_samples(args.bare, "train", domain=0, skip_negatives=True)
+    glove = [sample for root in args.glove for sample in load_samples(root, "train", domain=1, skip_negatives=True)]
     samples = bare + glove
     full = build_loader(args, samples)
     hard = full
     warmup = min(args.hard_warmup, args.epochs)
     if args.hard_fraction < 1 and warmup < args.epochs:
         selected = select_hard_samples(args, samples)
-        hard = build_loader(args, selected)
+        hard = build_loader(args, selected, len(samples) if args.equal_hard_steps else None)
         print(f"难例阶段保留 {len(selected)}/{len(samples)} 张训练图像", flush=True)
     total_steps = warmup * len(full) + (args.epochs - warmup) * len(hard)
 

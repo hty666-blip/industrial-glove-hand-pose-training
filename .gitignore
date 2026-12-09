@@ -27,3 +27,10 @@ logs/
 *.pdf
 *.tex
 *.zip
+output/
+*.bin
+*.tar
+*.gz
+*.7z
+*.webp
+*.bmp

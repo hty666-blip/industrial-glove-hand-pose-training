@@ -1,0 +1,20 @@
+# 用独立采集场次划分每款手套的 train、val、test。
+bare: ../data/bare
+gloves:
+  glove1: ../data/glove1
+  glove2: ../data/glove2
+  glove3: ../data/glove3
+  glove4: ../data/glove4
+  glove5: ../data/glove5
+
+# 五留一从结构初始化，也可指定未使用这五款手套的数据预训练权重。
+base_model: yolo11m-pose.yaml
+seeds: [21, 42, 73]
+# 可选，同场次或同源增强使用相同分组编号。
+# sessions: ../data/session_groups.json
+
+# 以下项目仅供等预算 GRL。运行 grl 时从上面 gloves 移除留出款式。
+initial_pose: ../runs/baseline/weights/best.pt
+sets:
+  - {name: seen_gloves, group: seen, data: ../data/glove1, split: test}
+  - {name: held_glove, group: unseen, data: ../data/glove5, split: test}

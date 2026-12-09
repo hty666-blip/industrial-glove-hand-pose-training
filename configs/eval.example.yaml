@@ -1,0 +1,31 @@
+# 路径相对于本文件，按本机情况替换。
+# 每个测试组可包含多个具名单独数据集。
+sets:
+  - {name: bare, group: seen, data: ../data/bare, split: test}
+  - {name: gloves, group: seen, data: ../data/seen_gloves, split: test}
+  - {name: held, group: unseen, data: ../data/held_glove, split: test}
+  - name: masked
+    group: occlusion
+    source: gloves
+    data: ../runs/occlusion
+    split: test
+    mask: ../runs/occlusion/occ_mask.json
+
+# 只保留已有检查点的模型，source 须在前面定义。
+models:
+  YOLO11m-pose: {type: yolo, weights: ../runs/baseline/weights/best.pt}
+  YOLO11m-pose+GCN: {type: gcn, source: YOLO11m-pose, weights: ../runs/gcn/gcn_best.pt}
+  OHEM: {type: yolo, weights: ../runs/ohem_only/yolo_last.pt}
+  OHEM+GCN: {type: gcn, source: OHEM, weights: ../runs/gcn/gcn_best.pt}
+  GRL: {type: yolo, weights: ../runs/grl/yolo_last.pt}
+  GRL+GCN: {type: gcn, source: GRL, weights: ../runs/gcn/gcn_best.pt}
+  GRL+OHEM: {type: yolo, weights: ../runs/hard/yolo_last.pt}
+  GRL+OHEM+GCN: {type: gcn, source: GRL+OHEM, weights: ../runs/gcn/gcn_best.pt}
+  HRNet-W32: {type: HRNet-W32, source: YOLO11m-pose, weights: ../runs/hrnet/HRNet-W32_best.pth}
+  RTMPose-S: {type: RTMPose-S, source: YOLO11m-pose, weights: ../runs/rtmpose/RTMPose-S_best.pth}
+  MobileNetV3-L: {type: MobileNetV3-L, weights: ../runs/mobilenet}
+  MobileViT-S: {type: MobileViT-S, weights: ../runs/mobilevit}
+
+pairs:
+  - [YOLO11m-pose, GRL+OHEM+GCN]
+  - [GRL+OHEM, GRL+OHEM+GCN]

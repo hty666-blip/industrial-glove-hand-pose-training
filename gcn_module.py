@@ -197,3 +197,13 @@ class HandGCN(nn.Module):
 
         refined = (coarse_xy + delta).clamp(0.0, 1.0)
         return refined, delta
+
+
+def load_gcn_state(model, checkpoint):
+    """兼容旧检查点里未参与前向传播的解码器张量。"""
+    state = checkpoint.get("model", checkpoint)
+    inactive = {
+        "out.0.W.weight", "out.0.W.bias", "out.1.weight",
+        "out.1.bias", "out.3.W.weight", "out.3.W.bias",
+    }
+    model.load_state_dict({name: tensor for name, tensor in state.items() if name not in inactive})
