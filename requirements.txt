@@ -1,0 +1,7 @@
+ultralytics==8.4.51
+numpy>=1.23
+opencv-python>=4.6
+PyYAML>=5.3
+torch>=2.1
+# 训练检查点保存依赖 Polars。固定已验证的版本。
+polars==1.31.0
