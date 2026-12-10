@@ -74,7 +74,7 @@ python train_gcn.py --data data/bare data/glove --mode prediction --pose runs/ha
 
 ## 训练外部对照模型
 
-HRNet-W32 和 RTMPose-S 使用标注手框裁剪训练图像。整图评估时，两者可以共用 YOLO11m-pose 的预测手框。输入尺寸默认 192，初始化主干可选，按验证集裁剪 PCK 选权重。
+HRNet-W32 和 RTMPose-S 使用标注手框裁剪训练图像。整图评估时，两者可以共用 YOLO11m-pose 的预测手框。两种模型默认训练 100 轮，可用 `--epochs` 调整。输入尺寸默认 192，初始化主干可选，按验证集裁剪 PCK 选权重。
 
 ```sh
 python topdown.py --model HRNet-W32 --data data/bare data/glove --output runs/hrnet

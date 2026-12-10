@@ -235,7 +235,7 @@ def main():
     parser.add_argument("--init", type=Path, help="可选的本地主干初始化权重")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--image-size", type=int, default=192)
-    parser.add_argument("--epochs", type=int, default=6)
+    parser.add_argument("--epochs", type=int, default=100, help="训练轮数（默认 100）")
     parser.add_argument("--batch", type=int, default=32)
     parser.add_argument("--seed", type=int, default=21)
     parser.add_argument("--device", default="cuda:0")
